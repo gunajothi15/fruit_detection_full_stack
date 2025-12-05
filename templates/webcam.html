@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Webcam Scanner</title>
+
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        video, img { width: 380px; border-radius: 10px; }
+        button {
+            padding: 12px 18px;
+            margin-top: 15px;
+            cursor: pointer;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+<h2>📸 Webcam Fruit Scanner</h2>
+
+<video id="video" autoplay playsinline></video>
+<br>
+<button type="button" onclick="capture()">Capture & Predict</button>
+
+<h3>Result:</h3>
+<img id="resultImg">
+
+<script>
+    const video = document.getElementById("video");
+
+    // Start webcam
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => { video.srcObject = stream })
+        .catch(err => console.error("Camera error:", err));
+
+    function capture() {
+        console.log("📸 Capture function triggered!");
+
+        const canvas = document.createElement("canvas");
+
+        // Smaller image = smaller Base64 = NO 413 error
+        const scale = 0.40;
+        canvas.width = video.videoWidth * scale;
+        canvas.height = video.videoHeight * scale;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        // compress JPEG → 25% quality
+        const base64 = canvas.toDataURL("image/jpeg", 0.25);
+
+        console.log("Sending JSON to server...");
+
+        fetch("/predict_webcam", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ image: base64 })
+        })
+        .then(res => res.json())
+        .then(data => {
+            console.log("Server response:", data);
+            if (data.error) {
+                alert("Error: " + data.error);
+            } else {
+                document.getElementById("resultImg").src = data.image_url;
+            }
+        })
+        .catch(err => console.error("Fetch error:", err));
+    }
+</script>
+
+</body>
+</html>
